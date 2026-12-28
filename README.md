@@ -85,9 +85,14 @@ Configure ROM directories and emulator-specific command line options:
     "name": "Super Nintendo",
     "romRoots": ["path/to/snes/roms/**/*.+(smc|sfc)"],
     "commandLineOptions": "--core snes9x_libretro --system 3 --game",
-    "tags": ["snes"]
+    "tags": ["snes"],
+    "excludeNames": ["MLB|NHL|Baseball", "LJN"]
 }
 ```
+
+The optional `excludeNames` array contains case-insensitive regular expressions.
+A game is excluded during scanning if any pattern matches its name, without
+the directory or file extension. Omit the array to include all matches.
 
 ### Glob Patterns
 Use glob patterns to scan ROM directories:
