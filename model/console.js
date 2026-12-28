@@ -7,12 +7,14 @@ export class Console {
      * @param {String[]} romRoots
      * @param {String} commandLineOptions
      * @param {String[]} tags
+     * @param {string[]} [excludeNames] Case-insensitive patterns for game names
      */
-    constructor(name, romRoots, commandLineOptions, tags) {
+    constructor(name, romRoots, commandLineOptions, tags, excludeNames = []) {
         this.name = name
         this.romRoots = romRoots
         this.commandLineOptions = commandLineOptions
         this.tags = tags
+        this.excludeNames = excludeNames.map(pattern => new RegExp(pattern, 'i'))
         this.gamePaths = new Set()
     }
 
@@ -29,11 +31,13 @@ export class Console {
                     absolute: true,
                     nodir: true
                 }).then(files => {
-                    // @ts-ignore
-                    resolve(files ?? [])
-                    files.forEach(path => this.gamePaths.add(path))
-
-                    console.debug(`${files.length} ${this.name} games found`)
+                    const included = files.filter(path => {
+                        const { name } = new Game(path)
+                        return !this.excludeNames.some(pattern => pattern.test(name))
+                    })
+                    included.forEach(path => this.gamePaths.add(path))
+                    console.debug(`${included.length} ${this.name} games found`)
+                    resolve(included)
                 }).catch(error => {
                     reject(error)
                 })

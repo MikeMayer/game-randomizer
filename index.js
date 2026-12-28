@@ -60,7 +60,8 @@ export class GameRandomizer {
             consoles = consoles.filter(console => intersection(console.tags, [options.consoleTag]).size > 0)
         }
 
-        const gameConsole = random(consoles)
+        const gameConsole = random(consoles.filter(system => system.gamePaths.size > 0))
+        if (!gameConsole) return
         const game = random(gameConsole.games)
         const emulators = this.emulators.filter(emulator => intersection(emulator.consoleTags, gameConsole.tags).size > 0)
 
