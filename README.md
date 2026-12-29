@@ -109,13 +109,15 @@ Create a new randomizer instance. Pass `{ cachePath }` to override the default
 disk cache location (or `{ cachePath: null }` to keep caching in memory only).
 
 #### `async scanForGames(configPath?, options?)`
-Scan ROM directories based on configuration file. The scanned index is
-automatically persisted to a `.cache.json` file alongside the configuration
-file (or to `cachePath` if configured in the JSON file or `options`) and reused
-on subsequent scans unless a console's `romRoots` or `excludeNames` change.
+Scan ROM directories based on configuration file and compute each indexed
+file's SHA-1 hash (stored on `game.hash`). The scanned index—including file
+paths and SHA-1 hashes—is automatically persisted to a `.cache.json` file
+alongside the configuration file (or to `cachePath` if configured in the JSON
+file or `options`) and reused on subsequent scans unless a console's `romRoots`
+or `excludeNames` change.
 
-Pass `{ expungeCache: true }` to discard the cached index and rescan from
-scratch:
+Pass `{ expungeCache: true }` to discard the cached index, rescan from scratch,
+and recompute fresh file hashes:
 
 ```javascript
 await randomizer.scanForGames('game-config.json', { expungeCache: true })
@@ -123,7 +125,8 @@ await randomizer.scanForGames('game-config.json', { expungeCache: true })
 
 #### `async expungeCache(cachePath?)`
 Clear the in-memory game index and delete the persisted cache file so the next
-call to `scanForGames()` rebuilds the index from the filesystem.
+call to `scanForGames()` rebuilds the index from the filesystem and recomputes
+current file hashes.
 
 ```javascript
 await randomizer.expungeCache()
@@ -147,6 +150,12 @@ Randomly select a game. Options can include `consoleTag` for filtering.
 
 #### `constructor(consoleTag?)`
 Options for game selection. Pass `consoleTag` to filter by console.
+
+### Game
+
+Represents an indexed ROM file with `fileName`, `name`, and `hash` (the
+lowercase hexadecimal SHA-1 digest computed during scanning and persisted with
+the index cache, or `undefined` if not hashed).
 
 ## Console Filtering
 

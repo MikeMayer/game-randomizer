@@ -2,7 +2,45 @@ import { createHash } from 'crypto'
 import { mkdir, readFile, rename, unlink, writeFile } from 'fs/promises'
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'path'
 
-export const CACHE_VERSION = 1
+export const CACHE_VERSION = 2
+
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+/**
+ * Sanitize a game-hash mapping so only valid string hashes for known game paths are retained
+ * and prototype-polluting keys are never copied.
+ * @param {Map<string, string> | Record<string, unknown> | null | undefined} gameHashes
+ * @param {Set<string> | string[]} allowedGames
+ * @returns {Record<string, string>}
+ */
+export const sanitizeGameHashes = (gameHashes, allowedGames) => {
+    const sanitized = Object.create(null)
+    if (!gameHashes || typeof gameHashes !== 'object' || Array.isArray(gameHashes)) {
+        return sanitized
+    }
+
+    const allowed = allowedGames instanceof Set
+        ? allowedGames
+        : new Set(Array.isArray(allowedGames) ? allowedGames : [])
+    const entries = gameHashes instanceof Map
+        ? gameHashes.entries()
+        : Object.entries(gameHashes)
+
+    for (const [filePath, hash] of entries) {
+        if (typeof filePath !== 'string' || FORBIDDEN_KEYS.has(filePath)) {
+            continue
+        }
+        if (!allowed.has(filePath)) {
+            continue
+        }
+        if (typeof hash !== 'string' || hash.length === 0) {
+            continue
+        }
+        sanitized[filePath] = hash
+    }
+
+    return sanitized
+}
 
 /**
  * Derive the default disk cache path alongside a configuration file.
@@ -42,7 +80,7 @@ export const getConsoleCacheKey = (gameConsole) => {
  * Read and validate a persisted index cache file.
  * Returns null if the cache does not exist, is unreadable, or is invalid.
  * @param {string} cachePath
- * @returns {Promise<{ version: number, consoles: Record<string, { games: string[] }> } | null>}
+ * @returns {Promise<{ version: number, consoles: Record<string, { games: string[], gameHashes: Record<string, string> }> } | null>}
  */
 export const readIndexCache = async (cachePath) => {
     try {
@@ -59,15 +97,32 @@ export const readIndexCache = async (cachePath) => {
 
         const consoles = Object.create(null)
         for (const [key, entry] of Object.entries(parsed.consoles)) {
-            if (
+            if (FORBIDDEN_KEYS.has(key)) {
+                continue
+            }
+
+            const hasValidGames =
                 entry &&
                 typeof entry === 'object' &&
+                !Array.isArray(entry) &&
                 Array.isArray(entry.games) &&
                 entry.games.every(item => typeof item === 'string')
-            ) {
+
+            const hasValidHashes =
+                hasValidGames &&
+                entry.gameHashes &&
+                typeof entry.gameHashes === 'object' &&
+                !Array.isArray(entry.gameHashes)
+
+            if (hasValidHashes) {
+                const games = [...entry.games]
+                const allowedGames = new Set(games)
                 consoles[key] = {
-                    ...entry,
-                    games: [...entry.games]
+                    ...(typeof entry.name === 'string' ? { name: entry.name } : {}),
+                    ...(Array.isArray(entry.romRoots) ? { romRoots: [...entry.romRoots] } : {}),
+                    ...(Array.isArray(entry.excludeNames) ? { excludeNames: [...entry.excludeNames] } : {}),
+                    games,
+                    gameHashes: sanitizeGameHashes(entry.gameHashes, allowedGames)
                 }
             }
         }
@@ -88,7 +143,7 @@ export const readIndexCache = async (cachePath) => {
  * Persist scanned game index entries to disk using an atomic write when possible.
  * Returns false instead of throwing if the cache file cannot be written.
  * @param {string} cachePath
- * @param {Record<string, { name: string, romRoots: string[], excludeNames: string[], games: string[] }>} consoles
+ * @param {Record<string, { name: string, romRoots: string[], excludeNames: string[], games: string[], gameHashes: Record<string, string> }>} consoles
  * @returns {Promise<boolean>}
  */
 export const writeIndexCache = async (cachePath, consoles) => {
@@ -139,6 +194,7 @@ export const deleteIndexCache = async (cachePath) => {
 
 export default {
     CACHE_VERSION,
+    sanitizeGameHashes,
     getDefaultCachePath,
     getConsoleCacheKey,
     readIndexCache,

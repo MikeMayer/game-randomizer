@@ -6,6 +6,7 @@ import {
     getConsoleCacheKey,
     getDefaultCachePath,
     readIndexCache,
+    sanitizeGameHashes,
     writeIndexCache
 } from './model/index-cache.js'
 import { random, intersection } from './utility.js'
@@ -136,22 +137,25 @@ export class GameRandomizer {
 
             for (const gameConsole of loadedConfig.consoles) {
                 const consoleKey = getConsoleCacheKey(gameConsole)
-                let cachedGames
+                let cachedEntry
                 if (!expungeCache) {
                     if (diskCache && diskCache.consoles[consoleKey]) {
-                        cachedGames = diskCache.consoles[consoleKey].games
+                        cachedEntry = diskCache.consoles[consoleKey]
                     } else if (useMemoryFallback && this._memoryCache.has(consoleKey)) {
-                        cachedGames = this._memoryCache.get(consoleKey)
+                        cachedEntry = this._memoryCache.get(consoleKey)
                     }
                 }
 
-                if (cachedGames) {
-                    gameConsole.loadCachedGames(cachedGames, consoleKey)
+                if (cachedEntry) {
+                    const cachedGames = [...cachedEntry.games]
+                    const cachedHashes = sanitizeGameHashes(cachedEntry.gameHashes, new Set(cachedGames))
+                    gameConsole.loadCachedGames(cachedGames, consoleKey, cachedHashes)
                     nextCacheEntries[consoleKey] = {
                         name: gameConsole.name,
                         romRoots: [...gameConsole.romRoots],
                         excludeNames: gameConsole.excludeNames.map(pattern => pattern.toString()),
-                        games: [...cachedGames]
+                        games: cachedGames,
+                        gameHashes: cachedHashes
                     }
                     scanPromises.push(Promise.resolve([
                         { status: 'fulfilled', value: [...cachedGames] }
@@ -162,14 +166,19 @@ export class GameRandomizer {
                             const hasFailure = results.some(result => result.status === 'rejected')
                             if (!hasFailure) {
                                 const games = Array.from(gameConsole.gamePaths)
+                                const gameHashes = sanitizeGameHashes(gameConsole.gameHashes, new Set(games))
                                 nextCacheEntries[consoleKey] = {
                                     name: gameConsole.name,
                                     romRoots: [...gameConsole.romRoots],
                                     excludeNames: gameConsole.excludeNames.map(pattern => pattern.toString()),
-                                    games
+                                    games,
+                                    gameHashes
                                 }
                                 if (useMemoryFallback && this._scanGeneration === generation) {
-                                    this._memoryCache.set(consoleKey, games)
+                                    this._memoryCache.set(consoleKey, {
+                                        games: [...games],
+                                        gameHashes: sanitizeGameHashes(gameHashes, new Set(games))
+                                    })
                                 }
                                 cacheDirty = true
                             }
@@ -194,7 +203,11 @@ export class GameRandomizer {
                     } else {
                         this._unwritableCachePaths.add(resolvedCachePath)
                         for (const [key, entry] of Object.entries(nextCacheEntries)) {
-                            this._memoryCache.set(key, [...entry.games])
+                            const games = [...entry.games]
+                            this._memoryCache.set(key, {
+                                games,
+                                gameHashes: sanitizeGameHashes(entry.gameHashes, new Set(games))
+                            })
                         }
                     }
                 }

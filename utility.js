@@ -22,17 +22,18 @@ export const intersection = (/** @type {any} */ x, /** @type {any} */ y) => {
 }
 
 /**
- * @param {String} path absolute path to a file to be hashed
- * @returns {Promise<String>} hexadecimal hash string of file
+ * @param {string} path Absolute path to a file to be hashed
+ * @param {string} [hashAlgorithm] Hash algorithm supported by Node's crypto module (defaults to 'sha1')
+ * @returns {Promise<string>} Hexadecimal hash string of file
  */
-const checksum = async (path, hashAlgorithm = 'sha1') => {
+export const checksum = async (path, hashAlgorithm = 'sha1') => {
     return new Promise((resolve, reject) => {
         const hash = createHash(hashAlgorithm)
         const input = createReadStream(path)
 
         input.on('error', reject)
         input.on('data', chunk => { hash.update(chunk) })
-        input.on('close', () => { resolve(hash.digest('hex')) })
+        input.on('end', () => { resolve(hash.digest('hex')) })
     })
 }
 
