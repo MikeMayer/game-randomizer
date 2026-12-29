@@ -311,6 +311,87 @@ describe('Index caching', () => {
         assert.deepStrictEqual(sortedGameNames(directConsole), ['Gradius'])
     })
 
+    it('does not reuse stale in-flight scans after expungeCache() or concurrent { expungeCache: true }', async () => {
+        const nesDir = join(tempDir, 'nes')
+        await mkdir(nesDir)
+        await writeFile(join(nesDir, 'Mario.nes'), '')
+
+        const configPath = await writeConfig([
+            { name: 'NES', romRoots: [toGlob(nesDir, '**/*.nes')], commandLineOptions: '', tags: ['nes'] }
+        ])
+
+        // Scenario A: in-flight scan superseded by expungeCache(), followed by a fresh scan
+        const randomizerA = new GameRandomizer()
+        const inFlight = randomizerA.scanForGames(configPath)
+        await randomizerA.expungeCache()
+        const freshResult = await randomizerA.scanForGames(configPath)
+        await inFlight
+
+        assert.strictEqual(freshResult.length, 1)
+        assert.strictEqual(randomizerA.consoles.length, 1)
+        assert.deepStrictEqual(sortedGameNames(randomizerA.consoles[0]), ['Mario'])
+        assert.strictEqual(await fileExists(getDefaultCachePath(configPath)), true)
+
+        // Scenario B: concurrent [scan, scan({ expungeCache: true }), scan] after ROM directory changes
+        await writeFile(join(nesDir, 'Zelda.nes'), '')
+
+        const randomizerB = new GameRandomizer()
+        const [, expungeResult, trailingResult] = await Promise.all([
+            randomizerB.scanForGames(configPath),
+            randomizerB.scanForGames(configPath, { expungeCache: true }),
+            randomizerB.scanForGames(configPath)
+        ])
+
+        assert.strictEqual(expungeResult.length, 1)
+        assert.strictEqual(trailingResult.length, 1)
+        assert.strictEqual(randomizerB.consoles.length, 1)
+        assert.deepStrictEqual(sortedGameNames(randomizerB.consoles[0]), ['Mario', 'Zelda'])
+
+        // Verify the rebuilt cache persisted the updated ROM list
+        const verifier = new GameRandomizer()
+        await verifier.scanForGames(configPath)
+        assert.deepStrictEqual(sortedGameNames(verifier.consoles[0]), ['Mario', 'Zelda'])
+    })
+
+    it('expungeCache() without arguments targets the last scan cachePath override before instance cachePath', async () => {
+        const nesDir = join(tempDir, 'nes')
+        await mkdir(nesDir)
+        await writeFile(join(nesDir, 'Kirby.nes'), '')
+
+        const configPath = await writeConfig([
+            { name: 'NES', romRoots: [toGlob(nesDir, '**/*.nes')], commandLineOptions: '', tags: ['nes'] }
+        ])
+
+        // Instance default cachePath: null, overridden with a file path during scanForGames()
+        const customCache = join(tempDir, 'override.cache.json')
+        const nullDefaultRandomizer = new GameRandomizer(undefined, { cachePath: null })
+        await nullDefaultRandomizer.scanForGames(configPath, { cachePath: customCache })
+        assert.strictEqual(await fileExists(customCache), true)
+
+        await nullDefaultRandomizer.expungeCache()
+        assert.strictEqual(await fileExists(customCache), false)
+
+        // Instance default fileA, overridden with fileB during scanForGames()
+        const fileA = join(tempDir, 'cache-a.json')
+        const fileB = join(tempDir, 'cache-b.json')
+        const fileDefaultRandomizer = new GameRandomizer(undefined, { cachePath: fileA })
+
+        await fileDefaultRandomizer.scanForGames(configPath)
+        assert.strictEqual(await fileExists(fileA), true)
+
+        await fileDefaultRandomizer.scanForGames(configPath, { cachePath: fileB })
+        assert.strictEqual(await fileExists(fileB), true)
+
+        await fileDefaultRandomizer.expungeCache()
+        assert.strictEqual(await fileExists(fileB), false)
+        assert.strictEqual(await fileExists(fileA), true)
+
+        // Next scan without override uses fileA again, so expungeCache() removes fileA
+        await fileDefaultRandomizer.scanForGames(configPath)
+        await fileDefaultRandomizer.expungeCache()
+        assert.strictEqual(await fileExists(fileA), false)
+    })
+
     it('caches direct Console#scanForGames() calls in memory and invalidates on expunge or setting changes', async () => {
         const nesDir = join(tempDir, 'nes')
         await mkdir(nesDir)

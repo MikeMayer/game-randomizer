@@ -84,9 +84,10 @@ export class GameRandomizer {
     async scanForGames(configFilePath = 'game-config.json', options = {}) {
         const { expungeCache = false } = options
         const resolvedConfigPath = resolve(configFilePath)
+        const normalizeRequestedCacheKey = (value) => (value ? resolve(value) : 'null')
         const requestedCacheKey = options.cachePath !== undefined
-            ? String(options.cachePath)
-            : (this.cachePath !== undefined ? String(this.cachePath) : '__default__')
+            ? normalizeRequestedCacheKey(options.cachePath)
+            : (this.cachePath !== undefined ? normalizeRequestedCacheKey(this.cachePath) : '__default__')
         const inFlightKey = `${resolvedConfigPath}::${requestedCacheKey}`
 
         if (!expungeCache && this._pendingScans.has(inFlightKey)) {
@@ -94,6 +95,7 @@ export class GameRandomizer {
         }
 
         const generation = ++this._scanGeneration
+        this._pendingScans.clear()
 
         const runScan = async () => {
             const configFile = (await readFile(configFilePath)).toString('utf8')
@@ -114,9 +116,18 @@ export class GameRandomizer {
                 }
             }
 
+            if (this._scanGeneration !== generation) {
+                return []
+            }
+
             const diskCache = (!expungeCache && resolvedCachePath)
                 ? await readIndexCache(resolvedCachePath)
                 : null
+
+            if (this._scanGeneration !== generation) {
+                return []
+            }
+
             const useMemoryFallback = !resolvedCachePath || this._unwritableCachePaths.has(resolvedCachePath)
 
             const scanPromises = []
@@ -193,9 +204,7 @@ export class GameRandomizer {
         }
 
         const promise = runScan()
-        if (!expungeCache) {
-            this._pendingScans.set(inFlightKey, promise)
-        }
+        this._pendingScans.set(inFlightKey, promise)
 
         try {
             return await promise
@@ -212,6 +221,7 @@ export class GameRandomizer {
      */
     async expungeCache(cachePath) {
         this._scanGeneration += 1
+        this._pendingScans.clear()
         this._memoryCache.clear()
         this._unwritableCachePaths.clear()
 
@@ -222,12 +232,12 @@ export class GameRandomizer {
         let targetPath
         if (cachePath !== undefined) {
             targetPath = cachePath ? resolve(cachePath) : null
-        } else if (this.cachePath !== undefined) {
-            targetPath = this.cachePath ? resolve(this.cachePath) : null
         } else if (this._lastCachePath !== undefined) {
             targetPath = this._lastCachePath
-        } else if (this.config && this.config.cachePath) {
-            targetPath = resolve(this.config.cachePath)
+        } else if (this.cachePath !== undefined) {
+            targetPath = this.cachePath ? resolve(this.cachePath) : null
+        } else if (this.config && this.config.cachePath !== undefined) {
+            targetPath = this.config.cachePath ? resolve(this.config.cachePath) : null
         } else {
             targetPath = getDefaultCachePath('game-config.json')
         }

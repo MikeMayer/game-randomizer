@@ -43,6 +43,8 @@ export class Console {
      */
     loadCachedGames(gamePaths, cacheKey = getConsoleCacheKey(this)) {
         this._scanGeneration += 1
+        this._pendingScan = null
+        this._pendingScanKey = null
         this.gamePaths.clear()
         for (const filePath of gamePaths) {
             this.gamePaths.add(filePath)
