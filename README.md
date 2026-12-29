@@ -110,6 +110,16 @@ Create a new randomizer instance.
 #### `async scanForGames(configPath?)`
 Scan ROM directories based on configuration file.
 
+#### `searchGames(query)`
+Return all matching `Game` objects across the scanned consoles. Each word in
+the query must appear somewhere in the game name, ignoring case, directories
+and file extensions. A blank query or an empty index returns `[]`.
+
+```javascript
+await randomizer.scanForGames('game-config.json')
+const matches = randomizer.searchGames('super mario 3') // includes Super Mario Bros. 3
+```
+
 #### `async pickRandomGame(options?)`
 Randomly select a game. Options can include `consoleTag` for filtering.
 

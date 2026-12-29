@@ -51,6 +51,21 @@ export class GameRandomizer {
     }
 
     /**
+     * Search the scanned games by name across all consoles.
+     * @param {string} query Whitespace-separated terms, matched without regard to case.
+     * @returns {import('./model/game.js').Game[]} Games matching every term.
+     */
+    searchGames(query) {
+        const terms = query.toLowerCase().match(/\S+/g)
+        if (!terms) return []
+
+        return this.consoles.flatMap(system => system.games.filter(game => {
+            const name = game.name.toLowerCase()
+            return terms.every(term => name.includes(term))
+        }))
+    }
+
+    /**
      * @param {GameRandomizerOptions} options
      */
     async pickRandomGame(options = new GameRandomizerOptions()) {
