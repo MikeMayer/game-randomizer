@@ -25,11 +25,34 @@ export class RandomGameResult {
 
 export class GameRandomizerOptions {
     /**
-     * @param {string} [consoleTag]
+     * @param {string | string[]} [consoleTag] Console tags as an array or a list such as "{snes,nes}".
      */
     constructor(consoleTag) {
         this.consoleTag = consoleTag
     }
+}
+
+/**
+ * @param {string | string[] | { consoleTag?: string | string[], consoleTags?: string | string[] }} [options]
+ * @returns {Set<string>}
+ */
+function parseConsoleTags(options) {
+    const values = typeof options === 'string' || Array.isArray(options)
+        ? [options]
+        : [options?.consoleTag, options?.consoleTags]
+    const tags = new Set()
+
+    for (const value of values.flat()) {
+        if (typeof value !== 'string') continue
+        const input = value.trim().toLowerCase()
+        const list = input.startsWith('{') && input.endsWith('}') ? input.slice(1, -1) : input
+        for (const tag of list.split(',')) {
+            const trimmed = tag.trim()
+            if (trimmed) tags.add(trimmed)
+        }
+    }
+
+    return tags
 }
 
 export class GameRandomizer {
@@ -263,16 +286,17 @@ export class GameRandomizer {
     }
 
     /**
-     * @param {GameRandomizerOptions} options
+     * Pick from consoles with games that match any requested tag. Empty filters allow all consoles.
+     * @param {string | string[] | { consoleTag?: string | string[], consoleTags?: string | string[] }} [options]
+     * @returns {Promise<RandomGameResult | undefined>}
      */
-    async pickRandomGame(options = new GameRandomizerOptions()) {
-        var consoles = this.consoles
+    async pickRandomGame(options) {
+        const tags = parseConsoleTags(options)
 
-        if (options && options.consoleTag) {
-            consoles = consoles.filter(console => intersection(console.tags, [options.consoleTag]).size > 0)
-        }
-
-        const gameConsole = random(consoles.filter(system => system.gamePaths.size > 0))
+        const consoles = this.consoles.filter(system => system.gamePaths.size > 0 && (
+            !tags.size || system.tags.some(tag => tags.has(tag.trim().toLowerCase()))
+        ))
+        const gameConsole = random(consoles)
         if (!gameConsole) return
         const game = random(gameConsole.games)
         const emulators = this.emulators.filter(emulator => intersection(emulator.consoleTags, gameConsole.tags).size > 0)

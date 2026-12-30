@@ -141,23 +141,35 @@ const matches = randomizer.searchGames('super mario 3') // includes Super Mario 
 ```
 
 #### `async pickRandomGame(options?)`
-Randomly select a game. Options can include `consoleTag` for filtering.
+Randomly select a game from consoles with games. Returns `undefined` if no
+eligible console, game or compatible emulator is found.
 
 ### GameRandomizerOptions
 
 #### `constructor(consoleTag?)`
-Options for game selection. Pass `consoleTag` to filter by console.
+Pass a single tag, a comma-separated list with optional braces, or an array of tags.
 
 ## Console Filtering
 
-Filter games by specific console:
+For a command like `!randomgame {snes,nes,gb,n64,genesis}`, pass the part after
+the command to `pickRandomGame()`. A console qualifies if any of its tags matches
+any requested tag. Matching ignores case and surrounding whitespace.
 
 ```javascript
 import { GameRandomizerOptions } from 'game-randomizer'
 
 const options = new GameRandomizerOptions('snes')
 const snesGame = await randomizer.pickRandomGame(options)
+
+await randomizer.pickRandomGame({ consoleTag: 'snes' })
+await randomizer.pickRandomGame('{snes,nes,gb,n64,genesis}')
+await randomizer.pickRandomGame('snes,nes')
+await randomizer.pickRandomGame({ consoleTags: ['SNES', 'nes'] })
 ```
+
+Both `consoleTag` and `consoleTags` accept the same inputs as the constructor.
+If you supply both, their tags are combined. Empty lists, `{}` and blank
+strings apply no filter.
 
 ## Supported Emulators
 
