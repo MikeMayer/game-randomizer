@@ -18,7 +18,7 @@ export const getDefaultCachePath = (configFilePath = 'game-config.json') => {
 
 /**
  * Compute a deterministic cache key for a console's scan inputs.
- * @param {{ romRoots?: string[], excludeNames?: RegExp[] }} gameConsole
+ * @param {{ romRoots?: string[], excludeNames?: RegExp[], excludeHashes?: string[] }} gameConsole
  * @returns {string}
  */
 export const getConsoleCacheKey = (gameConsole) => {
@@ -26,13 +26,17 @@ export const getConsoleCacheKey = (gameConsole) => {
     const excludeNames = Array.isArray(gameConsole.excludeNames)
         ? gameConsole.excludeNames.map(pattern => pattern.toString())
         : []
+    const excludeHashes = Array.isArray(gameConsole.excludeHashes)
+        ? gameConsole.excludeHashes.map(hash => String(hash).trim().toLowerCase())
+        : []
     const hasRelativeRoot = romRoots.some(root => !isAbsolute(root))
 
     const payload = JSON.stringify({
         version: CACHE_VERSION,
         cwd: hasRelativeRoot ? process.cwd() : '',
         romRoots,
-        excludeNames
+        excludeNames,
+        ...(excludeHashes.length > 0 ? { excludeHashes } : {})
     })
 
     return createHash('sha256').update(payload).digest('hex')
@@ -88,7 +92,7 @@ export const readIndexCache = async (cachePath) => {
  * Persist scanned game index entries to disk using an atomic write when possible.
  * Returns false instead of throwing if the cache file cannot be written.
  * @param {string} cachePath
- * @param {Record<string, { name: string, romRoots: string[], excludeNames: string[], games: string[] }>} consoles
+ * @param {Record<string, { name: string, romRoots: string[], excludeNames: string[], excludeHashes?: string[], games: string[] }>} consoles
  * @returns {Promise<boolean>}
  */
 export const writeIndexCache = async (cachePath, consoles) => {
