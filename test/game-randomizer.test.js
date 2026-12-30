@@ -57,4 +57,66 @@ describe('GameRandomizer#pickRandomGame()', () => {
         assert(randomGame != null)
         assert(randomGame.console.name === 'F')
     })
+
+    it('accepts a plain consoleTag and matches any configured alias regardless of case', async () => {
+        const randomizer = buildTestHarnessRandomizer()
+        randomizer.consoles[0].tags.push(' SNES ')
+
+        const result = await randomizer.pickRandomGame({ consoleTag: ' snes ' })
+        assert.strictEqual(result.console, randomizer.consoles[0])
+    })
+
+    it('accepts arrays and comma-separated tags with or without braces', async () => {
+        const randomizer = buildTestHarnessRandomizer()
+        randomizer.consoles[1].gamePaths.clear()
+
+        for (const options of [
+            new GameRandomizerOptions(['f', 'b']),
+            new GameRandomizerOptions('{b,f}'),
+            { consoleTag: ['b', 'f'] },
+            { consoleTags: [' F ', 'b'] },
+            { consoleTags: ' { b, , F, f } ' },
+            { consoleTag: 'b', consoleTags: ['f'] },
+            ['b', 'f'],
+            'b,f',
+            '{b,f}'
+        ]) {
+            const result = await randomizer.pickRandomGame(options)
+            assert.strictEqual(result.console.name, 'F')
+        }
+    })
+
+    it('allows either requested console and excludes all others', async () => {
+        const randomizer = buildTestHarnessRandomizer()
+        const originalRandom = Math.random
+        try {
+            Math.random = () => 0
+            assert.strictEqual((await randomizer.pickRandomGame('{b,e}')).console.name, 'B')
+            Math.random = () => 0.99
+            assert.strictEqual((await randomizer.pickRandomGame('{b,e}')).console.name, 'E')
+        } finally {
+            Math.random = originalRandom
+        }
+    })
+
+    it('returns undefined for unknown tags or matching consoles without games', async () => {
+        const randomizer = buildTestHarnessRandomizer()
+        assert.strictEqual(await randomizer.pickRandomGame({ consoleTags: ['unknown', 'other'] }), undefined)
+
+        randomizer.consoles[0].gamePaths.clear()
+        assert.strictEqual(await randomizer.pickRandomGame('{a,unknown}'), undefined)
+    })
+
+    it('treats empty filters like an omitted option', async () => {
+        const randomizer = buildTestHarnessRandomizer()
+        randomizer.consoles = [randomizer.consoles[0]]
+
+        for (const options of [
+            null, {}, '', '  ', '{}', ' { , } ', [], new GameRandomizerOptions(),
+            { consoleTag: ' ' }, { consoleTags: [] }, { consoleTags: ['', '  '] }
+        ]) {
+            const result = await randomizer.pickRandomGame(options)
+            assert.strictEqual(result.console.name, 'A')
+        }
+    })
 })
