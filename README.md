@@ -104,11 +104,31 @@ Use glob patterns to scan ROM directories:
 
 ### GameRandomizer
 
-#### `constructor(config?)`
-Create a new randomizer instance.
+#### `constructor(config?, options?)`
+Create a new randomizer instance. Pass `{ cachePath }` to override the default
+disk cache location (or `{ cachePath: null }` to keep caching in memory only).
 
-#### `async scanForGames(configPath?)`
-Scan ROM directories based on configuration file.
+#### `async scanForGames(configPath?, options?)`
+Scan ROM directories based on configuration file. The scanned index is
+automatically persisted to a `.cache.json` file alongside the configuration
+file (or to `cachePath` if configured in the JSON file or `options`) and reused
+on subsequent scans unless a console's `romRoots` or `excludeNames` change.
+
+Pass `{ expungeCache: true }` to discard the cached index and rescan from
+scratch:
+
+```javascript
+await randomizer.scanForGames('game-config.json', { expungeCache: true })
+```
+
+#### `async expungeCache(cachePath?)`
+Clear the in-memory game index and delete the persisted cache file so the next
+call to `scanForGames()` rebuilds the index from the filesystem.
+
+```javascript
+await randomizer.expungeCache()
+await randomizer.scanForGames('game-config.json')
+```
 
 #### `searchGames(query)`
 Return all matching `Game` objects across the scanned consoles. Each word in
