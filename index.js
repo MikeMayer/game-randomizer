@@ -151,6 +151,7 @@ export class GameRandomizer {
                         name: gameConsole.name,
                         romRoots: [...gameConsole.romRoots],
                         excludeNames: gameConsole.excludeNames.map(pattern => pattern.toString()),
+                        excludeHashes: [...gameConsole.excludeHashes],
                         games: [...cachedGames]
                     }
                     scanPromises.push(Promise.resolve([
@@ -166,6 +167,7 @@ export class GameRandomizer {
                                     name: gameConsole.name,
                                     romRoots: [...gameConsole.romRoots],
                                     excludeNames: gameConsole.excludeNames.map(pattern => pattern.toString()),
+                                    excludeHashes: [...gameConsole.excludeHashes],
                                     games
                                 }
                                 if (useMemoryFallback && this._scanGeneration === generation) {

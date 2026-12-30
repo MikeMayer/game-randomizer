@@ -86,13 +86,24 @@ Configure ROM directories and emulator-specific command line options:
     "romRoots": ["path/to/snes/roms/**/*.+(smc|sfc)"],
     "commandLineOptions": "--core snes9x_libretro --system 3 --game",
     "tags": ["snes"],
-    "excludeNames": ["MLB|NHL|Baseball", "LJN"]
+    "excludeNames": ["MLB|NHL|Baseball", "LJN"],
+    "excludeHashes": [
+        "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+        "crc32:cbf43926"
+    ]
 }
 ```
 
 The optional `excludeNames` array contains case-insensitive regular expressions.
 A game is excluded during scanning if any pattern matches its name, without
 the directory or file extension. Omit the array to include all matches.
+
+The optional `excludeHashes` array (supported both at the top level of the
+configuration and per console) lists file hashes to exclude from the scanned
+game index regardless of filename. Hashes are matched case-insensitively and
+may be given either as bare hex digests (`CRC32`, `MD5`, `SHA-1`, `SHA-256`,
+or `SHA-512`, inferred by length) or prefixed with an algorithm name such as
+`crc32:` or `sha1:`.
 
 ### Glob Patterns
 Use glob patterns to scan ROM directories:
