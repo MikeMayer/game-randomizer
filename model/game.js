@@ -1,11 +1,13 @@
-import { basename, extname  } from 'path'
+import { basename, extname } from 'path'
 
 export class Game {
     /**
-     * @param {String} fileName Absolute path to rom
+     * @param {string} fileName Absolute path to rom
+     * @param {string} [hash] Hexadecimal content hash of the rom file
      */
-    constructor(fileName) {
+    constructor(fileName, hash) {
         this.fileName = fileName
+        this.hash = hash
     }
 
     get name() { return basename(this.fileName, extname(this.fileName)) }

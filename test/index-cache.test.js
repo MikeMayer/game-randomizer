@@ -5,7 +5,7 @@ import { join } from 'path'
 import { afterEach, beforeEach, describe, it } from 'mocha'
 import { GameRandomizer } from '../index.js'
 import { Console } from '../model/console.js'
-import { getDefaultCachePath } from '../model/index-cache.js'
+import { CACHE_VERSION, getDefaultCachePath } from '../model/index-cache.js'
 
 const toGlob = (...segments) => join(...segments).replace(/\\/g, '/')
 
@@ -213,7 +213,7 @@ describe('Index caching', () => {
         assert.deepStrictEqual(sortedGameNames(first.consoles[0]), ['Tetris'])
 
         const repaired = JSON.parse(await readFile(cachePath, 'utf8'))
-        assert.strictEqual(repaired.version, 1)
+        assert.strictEqual(repaired.version, CACHE_VERSION)
 
         // Incompatible schema version
         await writeFile(cachePath, JSON.stringify({ version: 999, consoles: {} }), 'utf8')
@@ -300,7 +300,7 @@ describe('Index caching', () => {
         assert.deepStrictEqual(sortedGameNames(randomizer.consoles[0]), ['Gradius'])
 
         const persisted = JSON.parse(await readFile(getDefaultCachePath(configPath), 'utf8'))
-        assert.strictEqual(persisted.version, 1)
+        assert.strictEqual(persisted.version, CACHE_VERSION)
         assert.strictEqual(Object.keys(persisted.consoles).length, 1)
 
         const directConsole = new Console('NES', [toGlob(nesDir, '**/*.nes')], '', ['nes'])
